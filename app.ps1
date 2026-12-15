@@ -18,17 +18,20 @@ param(
     [switch]$AnswerTest,
     [switch]$AutoAnswerTest,
     [switch]$HotkeyTest,
-    [switch]$FrameTest
+    [switch]$FrameTest,
+    [switch]$EnvTest,
+    [switch]$EnvDialogTest
 )
 
 $ErrorActionPreference = 'Stop'
+$script:PlainRun = -not ($SmokeUi -or $Test -or $ToastTest -or $SelectRegion -or $RegionTest -or $AutoAnswerTest -or $FrameTest -or $AnswerTest -or $HotkeyTest -or $EnvTest -or $EnvDialogTest) -and $ReadHwnd -le 0
 
 # --------------------------------------------------------------------------
 # 原生能力：窗口枚举、抓图、OCR
 # --------------------------------------------------------------------------
 
 Add-Type -AssemblyName System.Drawing
-Add-Type -AssemblyName System.Runtime.WindowsRuntime
+try { Add-Type -AssemblyName System.Runtime.WindowsRuntime } catch { }
 
 Add-Type @"
 using System;
@@ -293,7 +296,7 @@ function Await-Operation {
 }
 
 function Get-OcrEngine {
-    Initialize-WinRt
+    try { Initialize-WinRt } catch { throw '系统 OCR 组件不可用（需要 Windows 10 或 11）。' }
 
     foreach ($tag in @('zh-Hans-CN', 'zh-CN', 'en-US')) {
         try {
@@ -302,7 +305,8 @@ function Get-OcrEngine {
             if ($engine) { return $engine }
         } catch { }
     }
-    $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+    $engine = $null
+    try { $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages() } catch { }
     if (-not $engine) { throw '系统没有安装 OCR 语言包（需要简体中文或英文）。' }
     return $engine
 }
@@ -1869,6 +1873,37 @@ $script:ZhEn = @{
     '{0} × {1}　·　拖动选区移动、拖边角缩放　·　双击或 Enter 确认　·　Esc / 右键取消' = '{0} × {1}　·　Drag to move, drag a corner/edge to resize　·　Double-click or Enter to confirm　·　Esc / right-click to cancel'
     '{0} × {1}　·　已载入上次选区，拖动移动或拖边角缩放　·　双击或 Enter 确认　·　Esc / 右键取消' = '{0} × {1}　·　Loaded the previous region; drag to move or resize　·　Double-click or Enter to confirm　·　Esc / right-click to cancel'
     '选区太小了，重新拖一次　·　Esc / 右键取消' = 'Region too small; drag again　·　Esc / right-click to cancel'
+    '系统 OCR 组件不可用（需要 Windows 10 或 11）。' = 'The system OCR component is unavailable (Windows 10 or 11 is required).'
+    '系统没有安装 OCR 语言包（需要简体中文或英文）。' = 'No OCR language pack is installed (Simplified Chinese or English is required).'
+    '当前系统不是 Windows 10 或 11，无法使用系统自带 OCR。请升级到 Windows 10 或 11。' = 'This version of Windows (not Windows 10 or 11) cannot use the built-in OCR. Please upgrade to Windows 10 or 11.'
+    '当前 Windows 10 版本低于 2004：读取时无法把本工具窗口从截屏里排除，可能会短暂闪烁。' = 'This Windows 10 build is older than 2004: the reader window cannot be excluded from screen captures, so reads may flicker briefly.'
+    '当前不是交互式桌面会话（锁屏、服务会话或远程桌面已断开），无法截屏。请回到正常桌面再试。' = 'Not an interactive desktop session (locked screen, service session, or disconnected remote desktop), so screen capture is unavailable. Return to a normal desktop and try again.'
+    '截屏测试得到纯黑画面：可能正处于锁屏 / 安全桌面，或远程桌面已断开（如果桌面本来就是纯黑，可忽略）。' = 'The test capture was completely black: the screen may be locked / on a secure desktop, or the remote desktop disconnected (ignore this if your desktop is simply black).'
+    '截屏失败：请在正常桌面上运行，不要锁屏或断开远程桌面后再试。' = 'Screen capture failed: run on a normal desktop, without locking the screen or disconnecting the remote desktop.'
+    '系统没有安装 OCR 语言包：打开「设置 → 时间和语言 → 语言和区域」，给中文或英文安装语言包。' = 'No OCR language pack is installed: open Settings → Time & language → Language & region and install the language pack for Chinese or English.'
+    '没有检测到中文 OCR 语言包：中文识别准确率会下降。到「设置 → 时间和语言 → 语言和区域」给中文安装语言包。' = 'No Chinese OCR language pack detected: Chinese recognition will be less accurate. Install the Chinese language pack in Settings → Time & language → Language & region.'
+    '系统 OCR 引擎无法创建（语言包可能损坏）：请到「设置 → 时间和语言 → 语言和区域」重新安装中文或英文语言包。' = 'The system OCR engine could not be created (the language pack may be corrupted): reinstall the Chinese or English language pack in Settings → Time & language → Language & region.'
+    '无法加载系统 OCR 组件（Windows.Media.Ocr）：本工具需要 Windows 10 或 11。' = 'Could not load the Windows OCR component (Windows.Media.Ocr): this tool requires Windows 10 or 11.'
+    '设置目录不可写，设置无法保存：请把程序放到有写入权限的目录（例如桌面），或检查文件夹权限。' = 'The settings directory is not writable, so settings cannot be saved: move the program to a writable folder (e.g. the Desktop) or check folder permissions.'
+    '发现以下环境问题，按提示处理后重新打开本工具：' = 'The following environment issues were found; fix them and reopen this tool:'
+    '窗口阅读 · 环境检查' = 'Window Reader · Environment check'
+    '可用 OCR 语言：' = 'Available OCR languages: '
+    '一键安装中文 OCR 语言包（需管理员）' = 'Install Chinese OCR language pack (admin)'
+    '打开系统设置' = 'Open system settings'
+    '复制安装命令' = 'Copy install command'
+    '正在启动管理员安装窗口…' = 'Starting the administrator installer…'
+    '已取消管理员授权，未执行安装。' = 'Administrator authorization was cancelled; nothing was installed.'
+    '无法启动管理员安装窗口：{0}' = 'Could not start the administrator installer: {0}'
+    '安装结果读取失败。' = 'Could not read the installation result.'
+    '安装窗口没有返回结果（可能被安全软件拦截或被取消）。' = 'The installer returned no result (it may have been blocked by security software or cancelled).'
+    '安装完成，已重新检测。' = 'Installation finished; re-checked.'
+    '安装完成，请重启系统后再试。' = 'Installation finished; restart Windows and try again.'
+    '安装未完成：' = 'Installation did not complete: '
+    '安装未完成。' = 'Installation did not complete.'
+    '环境检查已通过，可以正常使用了。' = 'Environment check passed; you can use the tool normally.'
+    '无法打开系统设置，请手动打开：设置 → 时间和语言 → 语言和区域。' = 'Could not open system settings; open Settings → Time & language → Language & region manually.'
+    '已复制安装命令到剪贴板，请在「管理员 PowerShell」里粘贴运行。' = 'Install command copied to clipboard; paste it into an Administrator PowerShell and run it.'
+    '复制失败：剪贴板不可用。' = 'Copy failed: the clipboard is unavailable.'
 }
 $script:EnZh = @{}
 foreach ($k in @($script:ZhEn.Keys)) { $script:EnZh[[string]$script:ZhEn[$k]] = $k }
@@ -1970,6 +2005,342 @@ function Save-Settings {
 Import-Settings
 
 # --------------------------------------------------------------------------
+# 启动环境自检：系统版本、OCR 语言包、交互式会话/截屏、设置目录可写
+# --------------------------------------------------------------------------
+
+function Get-OsDisplayName {
+    param($Version)
+    if ($Version.Major -ge 10 -and $Version.Build -ge 22000) { return 'Windows 11' }
+    if ($Version.Major -ge 10) { return 'Windows 10' }
+    if ($Version.Major -eq 6 -and $Version.Minor -eq 3) { return 'Windows 8.1' }
+    if ($Version.Major -eq 6 -and $Version.Minor -eq 2) { return 'Windows 8' }
+    if ($Version.Major -eq 6 -and $Version.Minor -eq 1) { return 'Windows 7' }
+    return ("Windows {0}.{1}" -f $Version.Major, $Version.Minor)
+}
+
+function Get-EnvReport {
+    $issues = New-Object System.Collections.Generic.List[object]
+    $add = { param($level, $kind, $message) $issues.Add([pscustomobject]@{ Level = $level; Kind = $kind; Message = $message }) }
+
+    $version = [Environment]::OSVersion.Version
+    $osName = Get-OsDisplayName $version
+    $osOk = ($version.Major -ge 10)
+    if (-not $osOk) {
+        & $add 'error' 'os' '当前系统不是 Windows 10 或 11，无法使用系统自带 OCR。请升级到 Windows 10 或 11。'
+    } elseif ($version.Build -lt 19041) {
+        & $add 'warn' 'os' '当前 Windows 10 版本低于 2004：读取时无法把本工具窗口从截屏里排除，可能会短暂闪烁。'
+    }
+
+    $sessionId = [System.Diagnostics.Process]::GetCurrentProcess().SessionId
+    $sessionOk = ([bool][Environment]::UserInteractive -and $sessionId -ne 0)
+    if (-not $sessionOk) {
+        & $add 'error' 'screen' '当前不是交互式桌面会话（锁屏、服务会话或远程桌面已断开），无法截屏。请回到正常桌面再试。'
+    }
+
+    $screenOk = $false
+    if ($sessionOk) {
+        try {
+            $sw = [ReaderNative]::GetSystemMetrics(0)
+            $sh = [ReaderNative]::GetSystemMetrics(1)
+            if ($sw -le 0 -or $sh -le 0) { throw 'bad screen size' }
+            $sample = 32
+            $sx = [Math]::Max(0, [int]($sw / 2) - 16)
+            $sy = [Math]::Max(0, [int]($sh / 2) - 16)
+            $bmp = New-Object System.Drawing.Bitmap $sample, $sample
+            try {
+                $g = [System.Drawing.Graphics]::FromImage($bmp)
+                try { $g.CopyFromScreen($sx, $sy, 0, 0, (New-Object System.Drawing.Size $sample, $sample)) } finally { $g.Dispose() }
+                $nonBlack = 0
+                for ($y = 0; $y -lt $sample; $y++) {
+                    for ($x = 0; $x -lt $sample; $x++) {
+                        $c = $bmp.GetPixel($x, $y)
+                        if (($c.R + $c.G + $c.B) -gt 24) { $nonBlack++ }
+                    }
+                }
+                $screenOk = $true
+                if ($nonBlack -eq 0) {
+                    & $add 'warn' 'screen' '截屏测试得到纯黑画面：可能正处于锁屏 / 安全桌面，或远程桌面已断开（如果桌面本来就是纯黑，可忽略）。'
+                }
+            } finally {
+                if ($bmp) { $bmp.Dispose() }
+            }
+        } catch {
+            $screenOk = $false
+            & $add 'error' 'screen' '截屏失败：请在正常桌面上运行，不要锁屏或断开远程桌面后再试。'
+        }
+    }
+
+    $ocrLangs = @()
+    $ocrOk = $false
+    try {
+        Initialize-WinRt
+        foreach ($lang in [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages) {
+            $ocrLangs += [string]$lang.LanguageTag
+        }
+        if ($ocrLangs.Count -eq 0) {
+            & $add 'error' 'ocr' '系统没有安装 OCR 语言包：打开「设置 → 时间和语言 → 语言和区域」，给中文或英文安装语言包。'
+        } else {
+            if (-not ($ocrLangs | Where-Object { $_ -like 'zh*' })) {
+                & $add 'warn' 'ocr' '没有检测到中文 OCR 语言包：中文识别准确率会下降。到「设置 → 时间和语言 → 语言和区域」给中文安装语言包。'
+            }
+            $engineOk = $false
+            foreach ($tag in $ocrLangs) {
+                try {
+                    $lang = New-Object Windows.Globalization.Language $tag
+                    if ([Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang)) { $engineOk = $true; break }
+                } catch { }
+            }
+            if (-not $engineOk) {
+                try { if ([Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()) { $engineOk = $true } } catch { }
+            }
+            $ocrOk = $engineOk
+            if (-not $engineOk) {
+                & $add 'error' 'ocr' '系统 OCR 引擎无法创建（语言包可能损坏）：请到「设置 → 时间和语言 → 语言和区域」重新安装中文或英文语言包。'
+            }
+        }
+    } catch {
+        & $add 'error' 'ocr' '无法加载系统 OCR 组件（Windows.Media.Ocr）：本工具需要 Windows 10 或 11。'
+    }
+
+    $settingsWritable = $false
+    try {
+        $probe = Join-Path $script:AppDir ('.write-test-' + [guid]::NewGuid().ToString('N') + '.tmp')
+        [System.IO.File]::WriteAllText($probe, 'x')
+        Remove-Item -LiteralPath $probe -Force -ErrorAction Stop
+        $settingsWritable = $true
+    } catch {
+        & $add 'error' 'settings' '设置目录不可写，设置无法保存：请把程序放到有写入权限的目录（例如桌面），或检查文件夹权限。'
+    }
+
+    return [pscustomobject]@{
+        ok = ($issues.Count -eq 0)
+        os = $osName
+        osVersion = ("{0}.{1}.{2}" -f $version.Major, $version.Minor, $version.Build)
+        osOk = $osOk
+        sessionOk = $sessionOk
+        screenOk = $screenOk
+        ocrLangs = @($ocrLangs)
+        ocrOk = $ocrOk
+        settingsWritable = $settingsWritable
+        issues = $issues.ToArray()
+    }
+}
+
+function Format-EnvBody {
+    param($Report)
+    $lines = New-Object System.Collections.Generic.List[string]
+    foreach ($it in @($Report.issues)) {
+        if ($it.Level -eq 'error') { $lines.Add('× ' + (T $it.Message)) }
+        else { $lines.Add('! ' + (T $it.Message)) }
+    }
+    if (@($Report.ocrLangs).Count -gt 0) {
+        $lines.Add('')
+        $lines.Add((T '可用 OCR 语言：') + (@($Report.ocrLangs) -join ', '))
+    }
+    return ($lines -join "`r`n")
+}
+
+# 以管理员身份运行一次系统自带的 OCR 语言包安装（只调用微软官方组件，不下载第三方文件）。
+function Invoke-InstallChineseOcr {
+    $resultPath = Join-Path ([System.IO.Path]::GetTempPath()) ('wr-ocr-result-' + [guid]::NewGuid().ToString('N') + '.json')
+    $scriptPath = Join-Path ([System.IO.Path]::GetTempPath()) ('wr-ocr-install-' + [guid]::NewGuid().ToString('N') + '.ps1')
+    $child = @'
+$ErrorActionPreference = 'Stop'
+$resultPath = '__RESULT_PATH__'
+$result = @{ ok = $false; capability = ''; restartNeeded = $false; message = '' }
+try {
+    Write-Host '正在查询系统语言包组件，请稍候…'
+    $caps = @(Get-WindowsCapability -Online | Where-Object { $_.Name -like 'Language.OCR*' })
+    $target = @($caps | Where-Object { $_.Name -like '*zh-CN*' -or $_.Name -like '*zh-Hans*' } | Select-Object -First 1)
+    if ($null -eq $target) {
+        $names = ($caps | ForEach-Object { $_.Name }) -join ', '
+        if ([string]::IsNullOrWhiteSpace($names)) { $names = '(no Language.OCR capability listed)' }
+        throw ('No Chinese OCR language capability found. Available: ' + $names)
+    }
+    $result.capability = [string]$target.Name
+    Write-Host ('正在安装：' + $result.capability)
+    Write-Host '需要联网从 Windows Update 下载，请耐心等待，不要关闭本窗口…'
+    $added = Add-WindowsCapability -Online -Name $result.capability
+    $result.ok = $true
+    if ($added) { $result.restartNeeded = [bool]$added.RestartNeeded }
+    Write-Host '安装完成。'
+    Start-Sleep -Milliseconds 1500
+} catch {
+    $result.ok = $false
+    $result.message = $_.Exception.Message
+    Write-Host ('安装失败：' + $result.message)
+    Start-Sleep -Seconds 2
+}
+$json = $result | ConvertTo-Json
+[System.IO.File]::WriteAllText($resultPath, $json, (New-Object System.Text.UTF8Encoding($false)))
+if ($result.ok) { exit 0 } else { exit 1 }
+'@
+    $out = [pscustomobject]@{ ok = $false; message = ''; capability = ''; restartNeeded = $false }
+    try {
+        $child = $child.Replace('__RESULT_PATH__', $resultPath.Replace("'", "''"))
+        [System.IO.File]::WriteAllText($scriptPath, $child, (New-Object System.Text.UTF8Encoding($true)))
+        $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        try {
+            [void](Start-Process -FilePath $psExe -Verb RunAs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $scriptPath + '"')) -PassThru -Wait)
+        } catch {
+            $msg = $_.Exception.Message
+            if ($msg -match '取消|canceled|cancelled|1223') { $out.message = (T '已取消管理员授权，未执行安装。') }
+            else { $out.message = (Tf '无法启动管理员安装窗口：{0}' $msg) }
+            return $out
+        }
+        if (Test-Path -LiteralPath $resultPath) {
+            try {
+                $r = Get-Content -LiteralPath $resultPath -Raw -Encoding UTF8 | ConvertFrom-Json
+                $out.ok = [bool]$r.ok
+                $out.message = [string]$r.message
+                $out.capability = [string]$r.capability
+                $out.restartNeeded = [bool]$r.restartNeeded
+            } catch { $out.message = (T '安装结果读取失败。') }
+        } else {
+            $out.message = (T '安装窗口没有返回结果（可能被安全软件拦截或被取消）。')
+        }
+        return $out
+    } finally {
+        try { if (Test-Path -LiteralPath $scriptPath) { Remove-Item -LiteralPath $scriptPath -Force } } catch { }
+        try { if (Test-Path -LiteralPath $resultPath) { Remove-Item -LiteralPath $resultPath -Force } } catch { }
+    }
+}
+
+function Show-EnvironmentReport {
+    param($Window, $Report)
+    if ($null -eq $Report -or @($Report.issues).Count -eq 0) { return }
+    $dlgXaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Environment check" Width="660" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        Background="White">
+    <Grid Margin="20,16,20,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="DlgHead" Grid.Row="0" Text="Environment check" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <ScrollViewer Grid.Row="1" MaxHeight="300" VerticalScrollBarVisibility="Auto">
+            <TextBlock x:Name="DlgBody" TextWrapping="Wrap" FontSize="13"/>
+        </ScrollViewer>
+        <StackPanel Grid.Row="2" Margin="0,14,0,0">
+            <TextBlock x:Name="DlgStatus" TextWrapping="Wrap" Margin="0,0,0,8" Visibility="Collapsed"/>
+            <WrapPanel x:Name="DlgOcrPanel" Visibility="Collapsed" Margin="0,0,0,6">
+                <Button x:Name="BtnInstallOcr" Content="Install OCR" Padding="10,6" Margin="0,0,8,6"/>
+                <Button x:Name="BtnOpenLang" Content="Open settings" Padding="10,6" Margin="0,0,8,6"/>
+                <Button x:Name="BtnCopyCmd" Content="Copy command" Padding="10,6" Margin="0,0,8,6"/>
+            </WrapPanel>
+            <Button x:Name="BtnOk" Content="OK" Width="88" Padding="0,6" HorizontalAlignment="Right" IsDefault="True" IsCancel="True"/>
+        </StackPanel>
+    </Grid>
+</Window>
+'@
+    $dlg = [System.Windows.Markup.XamlReader]::Parse($dlgXaml)
+    $dlg.Title = (T '窗口阅读 · 环境检查')
+    if ($null -ne $Window -and $Window.IsVisible) { $dlg.Owner = $Window }
+    $head = $dlg.FindName('DlgHead')
+    $body = $dlg.FindName('DlgBody')
+    $status = $dlg.FindName('DlgStatus')
+    $ocrPanel = $dlg.FindName('DlgOcrPanel')
+    $btnInstall = $dlg.FindName('BtnInstallOcr')
+    $btnOpen = $dlg.FindName('BtnOpenLang')
+    $btnCopy = $dlg.FindName('BtnCopyCmd')
+    $btnOk = $dlg.FindName('BtnOk')
+    $head.Text = (T '发现以下环境问题，按提示处理后重新打开本工具：')
+    $body.Text = (Format-EnvBody $Report)
+    $btnOk.Content = (T '确定')
+    $btnInstall.Content = (T '一键安装中文 OCR 语言包（需管理员）')
+    $btnOpen.Content = (T '打开系统设置')
+    $btnCopy.Content = (T '复制安装命令')
+    $btnOk.Add_Click({ $dlg.Close() })
+    try { [void]$btnOk.Focus() } catch { }
+
+    $needOcr = @(@($Report.issues) | Where-Object { $_.Kind -eq 'ocr' })
+    if ($needOcr.Count -gt 0 -and [bool]$Report.osOk) { $ocrPanel.Visibility = 'Visible' }
+
+    $setStatus = {
+        param($message, $isError)
+        $status.Text = $message
+        if ($isError) { $status.Foreground = [System.Windows.Media.Brushes]::Firebrick }
+        else { $status.Foreground = [System.Windows.Media.Brushes]::SeaGreen }
+        $status.Visibility = 'Visible'
+    }
+    $refresh = {
+        $newReport = Get-EnvReport
+        if ($newReport.ok) {
+            $body.Text = (T '环境检查已通过，可以正常使用了。')
+            $ocrPanel.Visibility = 'Collapsed'
+        } else {
+            $body.Text = (Format-EnvBody $newReport)
+            $need2 = @(@($newReport.issues) | Where-Object { $_.Kind -eq 'ocr' })
+            if ($need2.Count -gt 0 -and [bool]$newReport.osOk) { $ocrPanel.Visibility = 'Visible' }
+            else { $ocrPanel.Visibility = 'Collapsed' }
+        }
+        return $newReport
+    }
+
+    $btnOpen.Add_Click({
+        try { Start-Process 'ms-settings:regionlanguage' }
+        catch {
+            try { Start-Process 'ms-settings:languagepackinstall' }
+            catch { & $setStatus (T '无法打开系统设置，请手动打开：设置 → 时间和语言 → 语言和区域。') $true }
+        }
+    })
+
+    $btnCopy.Add_Click({
+        $cmd = "Get-WindowsCapability -Online | Where-Object { `$_.Name -like 'Language.OCR*' -and (`$_.Name -like '*zh-CN*' -or `$_.Name -like '*zh-Hans*') } | Select-Object -First 1 | ForEach-Object { Add-WindowsCapability -Online -Name `$_.Name }"
+        try {
+            [System.Windows.Clipboard]::SetText($cmd)
+            & $setStatus (T '已复制安装命令到剪贴板，请在「管理员 PowerShell」里粘贴运行。') $false
+        } catch {
+            & $setStatus (T '复制失败：剪贴板不可用。') $true
+        }
+    })
+
+    $btnInstall.Add_Click({
+        $btnInstall.IsEnabled = $false
+        $btnOpen.IsEnabled = $false
+        $btnCopy.IsEnabled = $false
+        & $setStatus (T '正在启动管理员安装窗口…') $false
+        try { [void]$dlg.Dispatcher.Invoke([System.Windows.Threading.DispatcherPriority]::Render, [Action]{}) } catch { }
+        $res = Invoke-InstallChineseOcr
+        if ($res.ok) {
+            [void](& $refresh)
+            if ($res.restartNeeded) { & $setStatus (T '安装完成，请重启系统后再试。') $false }
+            else { & $setStatus (T '安装完成，已重新检测。') $false }
+        } else {
+            $m = $res.message
+            if ([string]::IsNullOrWhiteSpace($m)) { $m = (T '安装未完成。') }
+            & $setStatus ((T '安装未完成：') + $m) $true
+        }
+        $btnInstall.IsEnabled = $true
+        $btnOpen.IsEnabled = $true
+        $btnCopy.IsEnabled = $true
+    })
+
+    [void]$dlg.ShowDialog()
+}
+
+function Show-StartupEnvironmentCheck {
+    try {
+        $report = Get-EnvReport
+        if ($report.ok) { return }
+        $first = @($report.issues)[0]
+        if ($first.Level -eq 'error') { Set-Status ([string]$first.Message) 'error' }
+        else { Set-Status ([string]$first.Message) }
+        Show-EnvironmentReport -Window $window -Report $report
+    } catch { }
+}
+
+if ($EnvTest) {
+    $report = Get-EnvReport
+    $report | ConvertTo-Json -Depth 5
+    if ($report.ok) { exit 0 } else { exit 1 }
+}
+
+# --------------------------------------------------------------------------
 # 界面
 # --------------------------------------------------------------------------
 
@@ -1977,7 +2348,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Sys
 
 # 单实例：重复双击时不再开第二个窗口（两个实例会互相抢 Ctrl+Alt+R 热键）。
 # 自检 / 预览模式不走这个限制，方便自动化测试。
-if (-not $SmokeUi -and -not $Test -and -not $ToastTest -and -not $SelectRegion -and -not $RegionTest -and -not $AutoAnswerTest -and -not $FrameTest -and -not $AnswerTest -and -not $HotkeyTest -and $ReadHwnd -le 0) {
+if ($script:PlainRun) {
     $script:InstanceMutex = New-Object System.Threading.Mutex($false, 'Local\dsh-window-reader-single')
     $alreadyRunning = -not $script:InstanceMutex.WaitOne(0)
     if ($alreadyRunning) {
@@ -3948,6 +4319,7 @@ function Update-IdleStatus {
 $window.Add_ContentRendered({
     Update-IdleStatus
     Update-RegionMarker
+    if ($script:PlainRun) { Show-StartupEnvironmentCheck }
 })
 
 $window.Add_PreviewKeyDown({
@@ -3990,6 +4362,23 @@ $window.Add_Closing({
 
 Update-UiLanguage
 $script:UiReady = $true
+
+if ($EnvDialogTest) {
+    # 自检弹窗预览：用一段假问题确认弹窗文字/换行正常，不依赖真的缺少环境。
+    $window.Show()
+    $fakeReport = [pscustomobject]@{
+        osOk = $true
+        issues = @(
+            [pscustomobject]@{ Level = 'error'; Kind = 'ocr'; Message = '系统没有安装 OCR 语言包：打开「设置 → 时间和语言 → 语言和区域」，给中文或英文安装语言包。' },
+            [pscustomobject]@{ Level = 'warn'; Kind = 'os'; Message = '当前 Windows 10 版本低于 2004：读取时无法把本工具窗口从截屏里排除，可能会短暂闪烁。' }
+        )
+        ocrLangs = @('en-US')
+    }
+    Show-EnvironmentReport -Window $window -Report $fakeReport
+    $window.Close()
+    Write-Output 'ENV DIALOG OK'
+    exit 0
+}
 
 if ($SmokeUi) {
     # 冒烟：真显示窗口并跑几百毫秒消息循环，用来暴露 XAML 或布局异常。

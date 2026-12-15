@@ -12,6 +12,8 @@
 - **界面语言**：中文 / English 一键切换
 - **外观自定义**：背景 / 文字 / 边框三档独立不透明度、整套配色、自定义文字色；框选遮罩 / 边框 / 填充外观可调
 - **所有设置自动保存** 到本机 `settings.json`
+- **启动环境自检**：启动时检查 Windows 版本、OCR 语言包、截屏可用性、设置目录可写；缺条件时弹窗给出中文提示与解决办法（也可用 `app.ps1 -EnvTest` 输出 JSON）
+- **缺少 OCR 语言包时的一键处理**：弹窗提供「一键安装中文 OCR 语言包（需管理员）」「打开系统设置」「复制安装命令」三个按钮；一键安装会弹 UAC 确认，调用 Windows 官方 `Add-WindowsCapability`（联网从 Windows Update 下载），装完自动重新检测；不会下载第三方文件
 - **全局快捷键可改**，支持任意 A–Z、数字、F1–F24 及常用按键
 - 识别质量优化：按原分辨率 OCR、深色界面自动反相、窄窗口自动放大
 - 截图时本工具窗口 / 遮罩 / 选区边框自动排除，不会混入自己的文字；Win10 2004+ 抓屏不闪烁
@@ -22,6 +24,7 @@
 - PowerShell 5.1（系统自带）与 .NET Framework 4.x（WPF 自带，无需安装）
 - Windows 自带 OCR 语言包（设置 → 时间和语言 → 语言 中安装中文 / 英文即可）
 - 一个 OpenAI 兼容的 `/chat/completions` 接口和 API Key（默认 DeepSeek 官方接口）
+- 启动时会自动做环境自检；缺少上面任何一项都会弹窗说明问题与解决办法
 
 ## 使用
 
@@ -67,4 +70,4 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:winexe /
 
 ## License
 
-可自行添加 LICENSE（例如 MIT）。
+[MIT License](LICENSE)
